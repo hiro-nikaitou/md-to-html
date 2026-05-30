@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MD → HTML 预览</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+            background: #fafafa;
+            color: #333;
+            line-height: 1.8;
+        }
+        
+        /* 顶部工具栏 */
+        .toolbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 48px;
+            background: #fff;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            z-index: 100;
+            gap: 12px;
+        }
+        
+        .toolbar-title {
+            font-weight: 600;
+            color: #333;
+            margin-right: auto;
+        }
+        
+        .toolbar-btn {
+            padding: 6px 12px;
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #555;
+        }
+        
+        .toolbar-btn:hover {
+            background: #e8e8e8;
+        }
+        
+        .toolbar-btn.active {
+            background: #4a90d9;
+            color: white;
+            border-color: #4a90d9;
+        }
+        
+        /* 主内容区 */
+        .main {
+            margin-top: 48px;
+            display: flex;
+            height: calc(100vh - 48px);
+        }
+        
+        /* 预览区 */
+        .preview {
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        #preview {
+            padding: 32px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        /* 编辑区（默认隐藏） */
+        .editor {
+            display: none;
+            width: 50%;
+            border-right: 1px solid #ddd;
+            background: #fff;
+            flex-direction: column;
+        }
+        
+        .editor.visible {
+            display: flex;
+        }
+        
+        #editor {
+            flex: 1;
+            width: 100%;
+            padding: 16px;
+            border: none;
+            resize: none;
+            font-family: "Consolas", "Monaco", "Courier New", monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            outline: none;
+        }
+        
+        /* 拖拽提示 */
+        .drop-zone {
+            display: none;
+            position: fixed;
+            top: 48px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(74, 144, 217, 0.1);
+            border: 3px dashed #4a90d9;
+            z-index: 50;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #4a90d9;
+        }
+        
+        .drop-zone.visible {
+            display: flex;
+        }
+        
+        /* 渲染样式 */
+        #preview h1 {
+            color: #1a1a1a;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 10px;
+            margin: 24px 0 16px;
+        }
+        
+        #preview h2 {
+            color: #2c5f8a;
+            margin: 32px 0 12px;
+        }
+        
+        #preview h3 {
+            color: #4a7fb5;
+            margin: 24px 0 8px;
+        }
+        
+        #preview p {
+            margin: 12px 0;
+        }
+        
+        #preview ul, #preview ol {
+            margin: 12px 0;
+            padding-left: 24px;
+        }
+        
+        #preview li {
+            margin: 4px 0;
+        }
+        
+        #preview code {
+            background: #f0f0f0;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 0.9em;
+            font-family: "Consolas", "Monaco", monospace;
+        }
+        
+        #preview pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 16px;
+            border-radius: 6px;
+            overflow-x: auto;
+            margin: 16px 0;
+        }
+        
+        #preview pre code {
+            background: none;
+            padding: 0;
+            color: inherit;
+        }
+        
+        #preview blockquote {
+            border-left: 4px solid #4a90d9;
+            padding: 12px 16px;
+            margin: 16px 0;
+            background: #f0f7ff;
+            color: #555;
+        }
+        
+        #preview table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 16px 0;
+        }
+        
+        #preview th, #preview td {
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            text-align: left;
+        }
+        
+        #preview th {
+            background: #f0f4f8;
+            font-weight: 600;
+        }
+        
+        #preview tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+        
+        #preview details {
+            margin: 16px 0;
+            padding: 12px 16px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            background: #fff;
+        }
+        
+        #preview details[open] {
+            background: #f9f9f9;
+        }
+        
+        #preview summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: #2c5f8a;
+            padding: 4px 0;
+        }
+        
+        #preview summary:hover {
+            color: #1a5a8a;
+        }
+        
+        #preview .tip {
+            background: #e8f5e9;
+            border-left: 4px solid #4caf50;
+            padding: 12px 16px;
+            margin: 16px 0;
+            border-radius: 0 4px 4px 0;
+        }
+        
+        #preview .warning {
+            background: #fff3e0;
+            border-left: 4px solid #ff9800;
+            padding: 12px 16px;
+            margin: 16px 0;
+            border-radius: 0 4px 4px 0;
+        }
+        
+        #preview .danger {
+            background: #ffebee;
+            border-left: 4px solid #f44336;
+            padding: 12px 16px;
+            margin: 16px 0;
+            border-radius: 0 4px 4px 0;
+        }
+        
+        #preview hr {
+            border: none;
+            border-top: 1px solid #e0e0e0;
+            margin: 24px 0;
+        }
+        
+        #preview a {
+            color: #4a90d9;
+            text-decoration: none;
+        }
+        
+        #preview a:hover {
+            text-decoration: underline;
+        }
+        
+        /* 空状态提示 */
+        .empty-state {
+            text-align: center;
+            padding: 100px 20px;
+            color: #999;
+        }
+        
+        .empty-state h2 {
+            color: #666;
+            margin-bottom: 16px;
+        }
+        
+        .empty-state p {
+            margin: 8px 0;
+        }
+        
+        .empty-state code {
+            background: #f0f0f0;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <span class="toolbar-title">📄 MD → HTML 预览</span>
+        <button class="toolbar-btn" id="toggleEditor" onclick="toggleEditor()">📝 编辑</button>
+        <button class="toolbar-btn" id="pasteBtn" onclick="pasteFromClipboard()">📋 粘贴 MD</button>
+        <button class="toolbar-btn" id="copyBtn" onclick="copyHtml()">📋 复制 HTML</button>
+        <button class="toolbar-btn" id="downloadBtn" onclick="downloadHtml()">💾 下载</button>
+    </div>
+    
+    <div class="main">
+        <div class="editor" id="editorPanel">
+            <textarea id="editor" placeholder="在此输入 Markdown..."></textarea>
+        </div>
+        
+        <div class="preview">
+            <div id="preview">
+                <div class="empty-state">
+                    <h2>欢迎使用 MD → HTML 预览</h2>
+                    <p>点击「📝 编辑」按钮打开编辑器</p>
+                    <p>或点击「📋 粘贴 MD」从剪贴板粘贴内容</p>
+                    <p>或拖拽 .md 文件到此页面</p>
+                    <hr style="margin: 24px auto; width: 200px;">
+                    <p>也可以通过命令行生成：</p>
+                    <code>python render.py input.md</code>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="drop-zone" id="dropZone">
+        📁 拖放 .md 文件到这里
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        const editor = document.getElementById('editor');
+        const preview = document.getElementById('preview');
+        const editorPanel = document.getElementById('editorPanel');
+        const dropZone = document.getElementById('dropZone');
+        
+        let currentFileName = '';
+        
+        // 配置 marked
+        marked.setOptions({
+            breaks: true,
+            gfm: true
+        });
+        
+        // 渲染
+        function render() {
+            const md = editor.value.trim();
+            if (md) {
+                preview.innerHTML = marked.parse(md);
+            } else {
+                preview.innerHTML = `
+                    <div class="empty-state">
+                        <h2>欢迎使用 MD → HTML 预览</h2>
+                        <p>点击「📝 编辑」按钮打开编辑器</p>
+                        <p>或点击「📋 粘贴 MD」从剪贴板粘贴内容</p>
+                        <p>或拖拽 .md 文件到此页面</p>
+                        <hr style="margin: 24px auto; width: 200px;">
+                        <p>也可以通过命令行生成：</p>
+                        <code>python render.py input.md</code>
+                    </div>
+                `;
+            }
+        }
+        
+        // 切换编辑器显示
+        function toggleEditor() {
+            const btn = document.getElementById('toggleEditor');
+            if (editorPanel.classList.contains('visible')) {
+                editorPanel.classList.remove('visible');
+                btn.classList.remove('active');
+                btn.textContent = '📝 编辑';
+            } else {
+                editorPanel.classList.add('visible');
+                btn.classList.add('active');
+                btn.textContent = '✕ 关闭编辑';
+                editor.focus();
+            }
+        }
+        
+        // 从剪贴板粘贴
+        async function pasteFromClipboard() {
+            try {
+                const text = await navigator.clipboard.readText();
+                editor.value = text;
+                render();
+                // 自动打开编辑器
+                if (!editorPanel.classList.contains('visible')) {
+                    toggleEditor();
+                }
+            } catch (err) {
+                alert('无法读取剪贴板，请手动粘贴 (Ctrl+V)');
+            }
+        }
+        
+        // 复制 HTML 到剪贴板
+        function copyHtml() {
+            const html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>${currentFileName || 'Agent 输出'}</title>
+    <style>
+        body { font-family: -apple-system, "Microsoft YaHei", sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #333; }
+        h1 { color: #1a1a1a; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; }
+        h2 { color: #2c5f8a; margin-top: 40px; }
+        h3 { color: #4a7fb5; }
+        code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; }
+        pre { background: #2d2d2d; color: #f8f8f2; padding: 16px; border-radius: 6px; overflow-x: auto; }
+        pre code { background: none; color: inherit; }
+        blockquote { border-left: 4px solid #4a90d9; padding: 12px 16px; background: #f0f7ff; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #ddd; padding: 8px 12px; }
+        th { background: #f0f4f8; }
+        details { margin: 16px 0; padding: 12px 16px; border: 1px solid #e0e0e0; border-radius: 6px; }
+        details[open] { background: #f9f9f9; }
+        summary { cursor: pointer; font-weight: 600; color: #2c5f8a; }
+        .tip { background: #e8f5e9; border-left: 4px solid #4caf50; padding: 12px 16px; border-radius: 0 4px 4px 0; }
+        .warning { background: #fff3e0; border-left: 4px solid #ff9800; padding: 12px 16px; border-radius: 0 4px 4px 0; }
+        .danger { background: #ffebee; border-left: 4px solid #f44336; padding: 12px 16px; border-radius: 0 4px 4px 0; }
+        hr { border: none; border-top: 1px solid #e0e0e0; margin: 24px 0; }
+    </style>
+</head>
+<body>
+${preview.innerHTML}
+</body>
+</html>`;
+            
+            navigator.clipboard.writeText(html).then(() => {
+                alert('✅ HTML 已复制到剪贴板！');
+            });
+        }
+        
+        // 下载 HTML
+        function downloadHtml() {
+            const html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>${currentFileName || 'Agent 输出'}</title>
+    <style>
+        body { font-family: -apple-system, "Microsoft YaHei", sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #333; }
+        h1 { color: #1a1a1a; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; }
+        h2 { color: #2c5f8a; margin-top: 40px; }
+        h3 { color: #4a7fb5; }
+        code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; }
+        pre { background: #2d2d2d; color: #f8f8f2; padding: 16px; border-radius: 6px; overflow-x: auto; }
+        pre code { background: none; color: inherit; }
+        blockquote { border-left: 4px solid #4a90d9; padding: 12px 16px; background: #f0f7ff; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #ddd; padding: 8px 12px; }
+        th { background: #f0f4f8; }
+        details { margin: 16px 0; padding: 12px 16px; border: 1px solid #e0e0e0; border-radius: 6px; }
+        details[open] { background: #f9f9f9; }
+        summary { cursor: pointer; font-weight: 600; color: #2c5f8a; }
+        .tip { background: #e8f5e9; border-left: 4px solid #4caf50; padding: 12px 16px; border-radius: 0 4px 4px 0; }
+        .warning { background: #fff3e0; border-left: 4px solid #ff9800; padding: 12px 16px; border-radius: 0 4px 4px 0; }
+        .danger { background: #ffebee; border-left: 4px solid #f44336; padding: 12px 16px; border-radius: 0 4px 4px 0; }
+        hr { border: none; border-top: 1px solid #e0e0e0; margin: 24px 0; }
+    </style>
+</head>
+<body>
+${preview.innerHTML}
+</body>
+</html>`;
+            
+            const blob = new Blob([html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = (currentFileName || 'agent_output') + '.html';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        // 拖拽文件
+        document.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('visible');
+        });
+        
+        document.addEventListener('dragleave', (e) => {
+            if (e.relatedTarget === null) {
+                dropZone.classList.remove('visible');
+            }
+        });
+        
+        document.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('visible');
+            
+            const file = e.dataTransfer.files[0];
+            if (file && (file.name.endsWith('.md') || file.name.endsWith('.txt'))) {
+                currentFileName = file.name.replace(/\.[^.]+$/, '');
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    editor.value = event.target.result;
+                    render();
+                    // 自动打开编辑器
+                    if (!editorPanel.classList.contains('visible')) {
+                        toggleEditor();
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+        
+        // 监听编辑器输入
+        editor.addEventListener('input', render);
+        
+        // 监听 Ctrl+V 粘贴
+        document.addEventListener('paste', (e) => {
+            const text = e.clipboardData.getData('text');
+            if (text && !editorPanel.classList.contains('visible')) {
+                editor.value = text;
+                render();
+            }
+        });
+        
+        // 初始化
+        render();
+    </script>
+</body>
+</html>
