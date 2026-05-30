@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>报告索引</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; 
+            background: #f5f5f5; 
+            color: #333; 
+            line-height: 1.6;
+        }
+        .container { 
+            max-width: 1000px; 
+            margin: 0 auto; 
+            padding: 40px 20px; 
+        }
+        h1 { 
+            color: #1a1a1a; 
+            margin-bottom: 8px; 
+        }
+        .subtitle { 
+            color: #666; 
+            margin-bottom: 32px; 
+        }
+        .actions { 
+            margin-bottom: 24px; 
+            display: flex; 
+            gap: 12px; 
+        }
+        .btn { 
+            display: inline-block; 
+            padding: 8px 16px; 
+            background: #4a90d9; 
+            color: white; 
+            text-decoration: none; 
+            border-radius: 4px; 
+            font-size: 14px; 
+        }
+        .btn:hover { background: #357abd; }
+        .btn.secondary { 
+            background: #f5f5f5; 
+            color: #555; 
+            border: 1px solid #ddd; 
+        }
+        .btn.secondary:hover { background: #e8e8e8; }
+        table { 
+            width: 100%; 
+            background: white; 
+            border-radius: 8px; 
+            overflow: hidden; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1); 
+        }
+        th, td { 
+            padding: 12px 16px; 
+            text-align: left; 
+            border-bottom: 1px solid #eee; 
+        }
+        th { 
+            background: #f8f9fa; 
+            font-weight: 600; 
+            color: #555; 
+        }
+        tr:hover { background: #f8f9fa; }
+        a { color: #4a90d9; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .empty { 
+            text-align: center; 
+            padding: 60px 20px; 
+            color: #999; 
+        }
+        code { 
+            background: #f0f0f0; 
+            padding: 2px 6px; 
+            border-radius: 3px; 
+            font-size: 13px; 
+        }
+        footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            color: #999;
+            font-size: 13px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📄 报告索引</h1>
+        <p class="subtitle">共 1 份报告</p>
+        
+        <div class="actions">
+            <a href="interactive.html" class="btn">📝 打开 MD 编辑器</a>
+            <button class="btn secondary" onclick="location.reload()">🔄 刷新列表</button>
+        </div>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th>标题</th>
+                    <th>生成时间</th>
+                    <th>大小</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+
+        <tr>
+            <td><a href="archive/demo_20260530_095810.html">MD → HTML 转换示例</a></td>
+            <td>2026-05-30 09:58</td>
+            <td>26,476 字节</td>
+            <td><a href="archive/demo_20260530_095810.html" class="btn">打开</a></td>
+        </tr>
+
+            </tbody>
+        </table>
+        
+        <footer>
+            MD → HTML 交互式报告工具 | <a href="https://github.com">GitHub</a>
+        </footer>
+    </div>
+</body>
+</html>

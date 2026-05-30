@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent 输出</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; background: #fafafa; color: #333; line-height: 1.8; }
+        .toolbar { position: fixed; top: 0; left: 0; right: 0; height: 48px; background: #fff; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; padding: 0 16px; z-index: 100; gap: 12px; }
+        .toolbar-title { font-weight: 600; color: #333; margin-right: auto; }
+        .toolbar-btn { padding: 6px 12px; background: #f5f5f5; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 13px; color: #555; }
+        .toolbar-btn:hover { background: #e8e8e8; }
+        .toolbar-btn.commit { background: #4caf50; color: white; border-color: #4caf50; }
+        .toolbar-btn.commit:hover { background: #43a047; }
+        .toolbar-btn.commit:disabled { background: #ccc; border-color: #ccc; cursor: not-allowed; }
+        .comment-count { background: #ff9800; color: white; padding: 2px 8px; border-radius: 12px; font-size: 12px; margin-left: 4px; }
+        .main { margin-top: 48px; padding: 32px; max-width: 900px; margin-left: auto; margin-right: auto; }
+        
+        /* 折叠块样式 */
+        details { margin: 16px 0; padding: 12px 16px; border: 1px solid #e0e0e0; border-radius: 6px; background: #fff; position: relative; }
+        details[open] { background: #f9f9f9; }
+        summary { cursor: pointer; font-weight: 600; color: #2c5f8a; padding: 4px 0; display: flex; align-items: center; gap: 8px; }
+        summary:hover { color: #1a5a8a; }
+        
+        /* 评论按钮 */
+        .comment-btn { margin-left: auto; padding: 4px 8px; background: #f5f5f5; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 12px; color: #666; display: flex; align-items: center; gap: 4px; }
+        .comment-btn:hover { background: #e8e8e8; }
+        .comment-btn.has-comment { background: #fff3e0; border-color: #ff9800; color: #e65100; }
+        
+        /* 评论区域 */
+        .comment-area { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #ddd; display: none; }
+        .comment-area.visible { display: block; }
+        .comment-input { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; resize: vertical; min-height: 60px; font-family: inherit; }
+        .comment-input:focus { outline: none; border-color: #4a90d9; }
+        .comment-actions { margin-top: 8px; display: flex; gap: 8px; }
+        .comment-save-btn { padding: 6px 12px; background: #4a90d9; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+        .comment-save-btn:hover { background: #357abd; }
+        .comment-delete-btn { padding: 6px 12px; background: #f44336; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+        .comment-delete-btn:hover { background: #d32f2f; }
+        
+        /* 评论显示 */
+        .comment-list { margin-top: 12px; }
+        .comment-item { margin-bottom: 8px; padding: 8px 12px; border-radius: 4px; font-size: 14px; }
+        .comment-item.user { background: #e3f2fd; border-left: 3px solid #2196f3; }
+        .comment-item.agent { background: #e8f5e9; border-left: 3px solid #4caf50; }
+        .comment-header { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .comment-author { font-weight: 600; }
+        .comment-author.user { color: #1565c0; }
+        .comment-author.agent { color: #2e7d32; }
+        .comment-time { font-size: 12px; color: #999; }
+        .comment-text { color: #555; }
+        .comment-actions-inline { margin-top: 4px; display: flex; gap: 8px; }
+        .reply-btn { padding: 2px 8px; background: transparent; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 12px; color: #666; }
+        .reply-btn:hover { background: #f5f5f5; }
+        
+        /* 回复区域 */
+        .reply-area { margin-top: 8px; padding: 8px; background: #f9f9f9; border-radius: 4px; display: none; }
+        .reply-area.visible { display: block; }
+        .reply-input { width: 100%; padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; resize: vertical; min-height: 40px; font-family: inherit; }
+        .reply-actions { margin-top: 6px; display: flex; gap: 6px; }
+        .reply-short-btn { padding: 4px 10px; background: #4a90d9; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
+        .reply-short-btn:hover { background: #357abd; }
+        .reply-long-btn { padding: 4px 10px; background: #9c27b0; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
+        .reply-long-btn:hover { background: #7b1fa2; }
+        .reply-cancel-btn { padding: 4px 10px; background: #f5f5f5; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 12px; color: #666; }
+        
+        /* 回复显示 */
+        .reply-item { margin-top: 6px; padding: 6px 10px; border-radius: 4px; font-size: 13px; }
+        .reply-item.user { background: #e3f2fd; border-left: 2px solid #2196f3; }
+        .reply-item.agent { background: #e8f5e9; border-left: 2px solid #4caf50; }
+        .reply-item.agent.long { background: #f3e5f5; border-left: 2px solid #9c27b0; }
+        .reply-link { color: #9c27b0; text-decoration: none; font-weight: 600; }
+        .reply-link:hover { text-decoration: underline; }
+        
+        /* 内容样式 */
+        h1 { color: #1a1a1a; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; margin: 24px 0 16px; }
+        h2 { color: #2c5f8a; margin: 32px 0 12px; }
+        h3 { color: #4a7fb5; margin: 24px 0 8px; }
+        p { margin: 12px 0; }
+        ul, ol { margin: 12px 0; padding-left: 24px; }
+        li { margin: 4px 0; }
+        code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
+        pre { background: #2d2d2d; color: #f8f8f2; padding: 16px; border-radius: 6px; overflow-x: auto; margin: 16px 0; }
+        pre code { background: none; padding: 0; color: inherit; }
+        blockquote { border-left: 4px solid #4a90d9; padding: 12px 16px; margin: 16px 0; background: #f0f7ff; }
+        table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+        th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+        th { background: #f0f4f8; font-weight: 600; }
+        tr:nth-child(even) { background: #f9f9f9; }
+        .tip { background: #e8f5e9; border-left: 4px solid #4caf50; padding: 12px 16px; margin: 16px 0; border-radius: 0 4px 4px 0; }
+        .warning { background: #fff3e0; border-left: 4px solid #ff9800; padding: 12px 16px; margin: 16px 0; border-radius: 0 4px 4px 0; }
+        .danger { background: #ffebee; border-left: 4px solid #f44336; padding: 12px 16px; margin: 16px 0; border-radius: 0 4px 4px 0; }
+        hr { border: none; border-top: 1px solid #e0e0e0; margin: 24px 0; }
+        a { color: #4a90d9; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        
+        /* 提示消息 */
+        .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 12px 24px; border-radius: 6px; font-size: 14px; z-index: 1000; opacity: 0; transition: opacity 0.3s; }
+        .toast.show { opacity: 1; }
+        .toast.success { background: #4caf50; }
+        .toast.error { background: #f44336; }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <span class="toolbar-title">📄 Agent 输出</span>
+        <span id="commentSummary" class="comment-count" style="display: none;">0 条评论</span>
+        <button class="toolbar-btn" id="clearBtn" onclick="clearAllComments()">🗑️ 清空评论</button>
+        <button class="toolbar-btn commit" id="commitBtn" onclick="commitComments()" disabled>✅ Commit</button>
+    </div>
+    
+    <div class="main">
+        <h1>MD → HTML 转换示例</h1>
+<p>这是一个示例 Markdown 文件，展示所有支持的语法。</p>
+<h2>基础文本</h2>
+<p>普通段落文本，支持<strong>加粗</strong>和<em>斜体</em>，以及<code>行内代码</code>。</p>
+<h2>列表</h2>
+<h3>无序列表</h3>
+<ul><li>第一项</li><li>第二项<ul><li>子项目 A</li><li>子项目 B</li></ul></li><li>第三项</li></ul>
+<h3>有序列表</h3>
+<ol><li>步骤一</li><li>步骤二</li><li>步骤三</li></ol>
+<h2>代码块</h2>
+<pre><code class="language-python">def hello():
+    """这是一个 Python 函数"""
+    print("Hello, World!")
+    return True</code></pre>
+<pre><code class="language-javascript">function greet(name) {
+    return `Hello, ${name}!`;
+}</code></pre>
+<h2>引用</h2>
+<blockquote>这是一段引用文字。 可以跨多行。  还可以有空行。</blockquote>
+<h2>表格</h2>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th>状态</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>标题</td>
+<td>✅</td>
+<td>支持 h1-h6</td>
+</tr>
+<tr>
+<td>列表</td>
+<td>✅</td>
+<td>有序/无序</td>
+</tr>
+<tr>
+<td>代码块</td>
+<td>✅</td>
+<td>支持语言高亮标记</td>
+</tr>
+<tr>
+<td>表格</td>
+<td>✅</td>
+<td>基础表格</td>
+</tr>
+<tr>
+<td>折叠块</td>
+<td>✅</td>
+<td>使用 HTML 标签</td>
+</tr>
+</tbody>
+</table>
+<h2>折叠块</h2>
+<details>
+<summary>点击展开详情</summary>
+<p>这里是折叠的内容。</p>
+<ul><li>支持列表</li><li>支持<strong>加粗</strong></li><li>支持<code>代码</code></li></ul>
+<pre><code class="language-python"># 代码块也能折叠
+print("折叠块内的代码")</code></pre>
+</details>
+<details>
+<summary>另一个折叠块</summary>
+<p>更多内容...</p>
+</details>
+<h2>分隔线</h2>
+<hr>
+<h2>提示框</h2>
+<div class="tip">💡 这是一个提示框，用于展示有用的信息。</div>
+<div class="warning">⚠️ 这是一个警告框，用于提醒注意事项。</div>
+<div class="danger">🚨 这是一个危险框，用于警告潜在风险。</div>
+<h2>链接</h2>
+<p>访问 <a href="https://github.com">GitHub</a> 获取更多信息。</p>
+<h2>完整示例</h2>
+<p>下面是一个完整的折叠块示例，包含多种元素：</p>
+<details>
+<summary>📊 详细数据分析</summary>
+<h3>数据概览</h3>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>数值</th>
+<th>变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>访问量</td>
+<td>12,345</td>
+<td>+15%</td>
+</tr>
+<tr>
+<td>转化率</td>
+<td>3.2%</td>
+<td>+0.5%</td>
+</tr>
+<tr>
+<td>收入</td>
+<td>¥45,678</td>
+<td>+22%</td>
+</tr>
+</tbody>
+</table>
+<h3>代码分析</h3>
+<pre><code class="language-python"># 数据处理脚本
+import pandas as pd
+
+data = pd.read_csv('analytics.csv')
+summary = data.groupby('category').agg({
+    'visits': 'sum',
+    'conversion': 'mean'
+})
+print(summary)</code></pre>
+<h3>关键发现</h3>
+<ol><li><strong>访问量增长显著</strong>：主要来自移动端</li><li><strong>转化率提升</strong>：新 UI 设计效果明显</li><li><strong>收入增长</strong>：季节性因素 + 营销活动</li></ol>
+<blockquote>💡 建议：继续优化移动端体验，预计下月转化率可突破 4%</blockquote>
+</details>
+<hr>
+<p><em>文档结束</em></p>
+    </div>
+    
+    <div class="toast" id="toast"></div>
+    
+    <script>
+        const STORAGE_KEY = 'md2html_comments';
+        const commitBtn = document.getElementById('commitBtn');
+        const commentSummary = document.getElementById('commentSummary');
+        const toast = document.getElementById('toast');
+        
+        // 当前报告文件名（用于长回复链接）
+        const CURRENT_REPORT = 'demo_20260530_095810.html';
+        
+        
+        // 为折叠块添加评论按钮
+        function setupCommentButtons() {
+            const details = document.querySelectorAll('details');
+            details.forEach((detail, index) => {
+                // 确保有 ID
+                if (!detail.id) {
+                    detail.id = `block-${String(index + 1).padStart(3, '0')}`;
+                }
+                
+                const summary = detail.querySelector('summary');
+                if (summary && !summary.querySelector('.comment-btn')) {
+                    const blockId = detail.id;
+                    
+                    // 创建评论按钮
+                    const commentBtn = document.createElement('button');
+                    commentBtn.className = 'comment-btn';
+                    commentBtn.innerHTML = `💬 <span class="comment-count">0</span>`;
+                    commentBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        toggleCommentArea(blockId);
+                    };
+                    summary.appendChild(commentBtn);
+                    
+                    // 创建评论区域
+                    const commentArea = document.createElement('div');
+                    commentArea.className = 'comment-area';
+                    commentArea.id = `comment-area-${blockId}`;
+                    commentArea.innerHTML = `
+                        <textarea class="comment-input" id="comment-input-${blockId}" 
+                            placeholder="写下你的评论..."></textarea>
+                        <div class="comment-actions">
+                            <button class="comment-save-btn" onclick="saveComment('${blockId}', 'user')">保存评论</button>
+                        </div>
+                        <div class="comment-list" id="comment-list-${blockId}"></div>
+                    `;
+                    detail.appendChild(commentArea);
+                }
+            });
+        }
+        
+        // 切换评论区域显示
+        function toggleCommentArea(blockId) {
+            const commentArea = document.getElementById(`comment-area-${blockId}`);
+            if (commentArea) {
+                commentArea.classList.toggle('visible');
+            }
+        }
+        
+        // 保存评论到 localStorage
+        function saveComment(blockId, author = 'user') {
+            const input = document.getElementById(`comment-input-${blockId}`);
+            const comment = input.value.trim();
+            
+            if (!comment) {
+                showToast('请输入评论内容', 'error');
+                return;
+            }
+            
+            // 获取块标题
+            const detail = document.getElementById(blockId);
+            const summary = detail.querySelector('summary');
+            const title = summary.textContent.replace('💬', '').replace(/\d+/g, '').trim();
+            
+            // 保存到 localStorage
+            const data = getData();
+            if (!data[blockId]) {
+                data[blockId] = { title: title, comments: [] };
+            }
+            
+            data[blockId].comments.push({
+                id: 'c' + Date.now(),
+                author: author,
+                content: comment,
+                timestamp: Date.now(),
+                replies: []
+            });
+            
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            
+            // 更新 UI
+            renderComments(blockId);
+            updateCommitButton();
+            
+            input.value = '';
+            showToast('评论已保存', 'success');
+        }
+        
+        // 添加回复
+        function addReply(blockId, commentId, type, content, link = null) {
+            const data = getData();
+            if (!data[blockId]) return;
+            
+            const comment = data[blockId].comments.find(c => c.id === commentId);
+            if (!comment) return;
+            
+            comment.replies.push({
+                id: 'r' + Date.now(),
+                author: 'agent',
+                type: type,
+                content: content,
+                link: link,
+                timestamp: Date.now()
+            });
+            
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            renderComments(blockId);
+        }
+        
+        // 渲染评论列表
+        function renderComments(blockId) {
+            const data = getData();
+            const listEl = document.getElementById(`comment-list-${blockId}`);
+            if (!listEl || !data[blockId]) return;
+            
+            const comments = data[blockId].comments;
+            let html = '';
+            
+            comments.forEach(comment => {
+                const time = new Date(comment.timestamp).toLocaleString();
+                const authorClass = comment.author === 'user' ? 'user' : 'agent';
+                const authorLabel = comment.author === 'user' ? '👤 用户' : '🤖 Agent';
+                
+                html += `
+                    <div class="comment-item ${authorClass}">
+                        <div class="comment-header">
+                            <span class="comment-author ${authorClass}">${authorLabel}</span>
+                            <span class="comment-time">${time}</span>
+                        </div>
+                        <div class="comment-text">${escapeHtml(comment.content)}</div>
+                        <div class="comment-actions-inline">
+                            <button class="reply-btn" onclick="toggleReplyArea('${blockId}', '${comment.id}')">💬 回复</button>
+                        </div>
+                        <div class="reply-area" id="reply-area-${comment.id}">
+                            <textarea class="reply-input" id="reply-input-${comment.id}" 
+                                placeholder="写下回复..."></textarea>
+                            <div class="reply-actions">
+                                <button class="reply-short-btn" onclick="saveReply('${blockId}', '${comment.id}', 'short')">短回复</button>
+                                <button class="reply-long-btn" onclick="saveReply('${blockId}', '${comment.id}', 'long')">长回复</button>
+                                <button class="reply-cancel-btn" onclick="toggleReplyArea('${blockId}', '${comment.id}')">取消</button>
+                            </div>
+                        </div>
+                `;
+                
+                // 渲染回复
+                comment.replies.forEach(reply => {
+                    const replyTime = new Date(reply.timestamp).toLocaleString();
+                    const replyAuthorClass = reply.author === 'user' ? 'user' : 'agent';
+                    const replyAuthorLabel = reply.author === 'user' ? '👤 用户' : '🤖 Agent';
+                    const typeLabel = reply.type === 'long' ? '（长回复）' : '';
+                    const longClass = reply.type === 'long' ? ' long' : '';
+                    
+                    let contentHtml = escapeHtml(reply.content);
+                    if (reply.type === 'long' && reply.link) {
+                        contentHtml += `<br><a href="${reply.link}" class="reply-link">→ 查看完整报告</a>`;
+                    }
+                    
+                    html += `
+                        <div class="reply-item ${replyAuthorClass}${longClass}">
+                            <div class="comment-header">
+                                <span class="comment-author ${replyAuthorClass}">${replyAuthorLabel}${typeLabel}</span>
+                                <span class="comment-time">${replyTime}</span>
+                            </div>
+                            <div class="comment-text">${contentHtml}</div>
+                        </div>
+                    `;
+                });
+                
+                html += '</div>';
+            });
+            
+            listEl.innerHTML = html;
+            
+            // 更新评论按钮计数
+            const detail = document.getElementById(blockId);
+            const commentBtn = detail.querySelector('.comment-btn');
+            if (commentBtn) {
+                commentBtn.classList.toggle('has-comment', comments.length > 0);
+                commentBtn.querySelector('.comment-count').textContent = comments.length;
+            }
+        }
+        
+        // 切换回复区域显示
+        function toggleReplyArea(blockId, commentId) {
+            const replyArea = document.getElementById(`reply-area-${commentId}`);
+            if (replyArea) {
+                replyArea.classList.toggle('visible');
+            }
+        }
+        
+        // 保存回复
+        function saveReply(blockId, commentId, type) {
+            const input = document.getElementById(`reply-input-${commentId}`);
+            const content = input.value.trim();
+            
+            if (!content) {
+                showToast('请输入回复内容', 'error');
+                return;
+            }
+            
+            // 如果是长回复，生成报告链接
+            let link = null;
+            if (type === 'long') {
+                // 这里可以集成 render.py 生成新报告
+                // 暂时使用占位符
+                link = prompt('请输入新报告的文件名（如 report_v2.html）：');
+                if (!link) return;
+            }
+            
+            addReply(blockId, commentId, type, content, link);
+            toggleReplyArea(blockId, commentId);
+            
+            showToast(type === 'short' ? '短回复已保存' : '长回复已保存', 'success');
+        }
+        
+        // HTML 转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // 获取所有数据
+        function getData() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            return data ? JSON.parse(data) : {};
+        }
+        
+        // 加载已保存的评论
+        function loadComments() {
+            const data = getData();
+            
+            Object.keys(data).forEach(blockId => {
+                const detail = document.getElementById(blockId);
+                if (detail) {
+                    renderComments(blockId);
+                }
+            });
+            
+            updateCommitButton();
+        }
+        
+        // 更新 Commit 按钮状态
+        function updateCommitButton() {
+            const data = getData();
+            let totalComments = 0;
+            Object.values(data).forEach(block => {
+                totalComments += block.comments.length;
+            });
+            
+            commitBtn.disabled = totalComments === 0;
+            commentSummary.textContent = `${totalComments} 条评论`;
+            commentSummary.style.display = totalComments > 0 ? 'inline' : 'none';
+        }
+        
+        // Commit 评论 - 生成报告并复制到剪贴板
+        function commitComments() {
+            const data = getData();
+            const blocks = Object.keys(data);
+            
+            if (blocks.length === 0) {
+                showToast('没有评论可提交', 'error');
+                return;
+            }
+            
+            // 生成报告
+            let report = '# 用户反馈报告\n\n';
+            
+            blocks.forEach(blockId => {
+                const { title, comments } = data[blockId];
+                report += `## 块：${title}\n`;
+                
+                comments.forEach(comment => {
+                    const authorLabel = comment.author === 'user' ? '用户' : 'Agent';
+                    report += `${authorLabel}：${comment.content}\n`;
+                    
+                    // 包含回复
+                    comment.replies.forEach(reply => {
+                        const replyAuthorLabel = reply.author === 'user' ? '用户' : 'Agent';
+                        const typeLabel = reply.type === 'long' ? '（长回复）' : '';
+                        report += `  └─ ${replyAuthorLabel}${typeLabel}：${reply.content}\n`;
+                        if (reply.link) {
+                            report += `    → 报告链接：${reply.link}\n`;
+                        }
+                    });
+                });
+                
+                report += '\n';
+            });
+            
+            report += '---\n\n请根据以上反馈迭代内容。';
+            
+            // 复制到剪贴板
+            navigator.clipboard.writeText(report).then(() => {
+                showToast(`✅ 已生成报告并复制到剪贴板`, 'success');
+            }).catch(err => {
+                // 降级方案：使用 textarea
+                const textarea = document.createElement('textarea');
+                textarea.value = report;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast(`✅ 已生成报告并复制到剪贴板`, 'success');
+            });
+        }
+        
+        // 清空所有评论
+        function clearAllComments() {
+            if (!confirm('确定要清空所有评论吗？')) {
+                return;
+            }
+            
+            localStorage.removeItem(STORAGE_KEY);
+            
+            // 重新初始化
+            setupCommentButtons();
+            loadComments();
+            
+            showToast('所有评论已清空', 'success');
+        }
+        
+        // 显示提示消息
+        function showToast(message, type = 'success') {
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            setupCommentButtons();
+            loadComments();
+        });
+    </script>
+</body>
+</html>
